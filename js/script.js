@@ -26,7 +26,77 @@ function renderVehicles(){const rows=data.vehicles.map(v=>`<tr><td><strong>${esc
 function renderDrivers(){const rows=data.drivers.map(d=>`<tr><td><strong>${esc(d.code)}</strong></td><td>${esc(d.name)}</td><td>${esc(d.license)}</td><td>${esc(d.zone)}</td><td>${labelStatus(d.status)}</td><td>${actions('drivers',d)}</td></tr>`).join('');setPage(`<p class="intro">Registra y consulta los conductores y su disponibilidad.</p><section class="panel">${toolbar('Buscar por código, nombre o zona...','<button class="btn" id="add">+ Agregar conductor</button>')}${table(['Código','Nombre','Licencia','Zona','Estado','Acciones'],rows,'No hay conductores registrados.')}</section>`);$('#add').onclick=()=>openForm('drivers');bindTable();}
 function renderRoutes(){const rows=data.routes.map(r=>`<tr><td><strong>${esc(r.name)}</strong></td><td>${esc(r.origin)}</td><td>${esc(r.destination)}</td><td>${esc(r.duration)} min</td><td>${esc(r.description)}</td><td>${actions('routes',r)}</td></tr>`).join('');setPage(`<p class="intro">Define los recorridos turísticos disponibles para programar servicios.</p><section class="panel">${toolbar('Buscar por nombre, origen o destino...','<button class="btn" id="add">+ Agregar ruta</button>')}${table(['Ruta','Origen','Destino','Duración','Descripción','Acciones'],rows,'No hay rutas registradas.')}</section>`);$('#add').onclick=()=>openForm('routes');bindTable();}
 function renderServices(){const routeOpts=data.routes.map(r=>({value:r.id,label:r.name+' ('+r.origin+' → '+r.destination+')'}));const vehicleOpts=data.vehicles.filter(v=>v.status==='Disponible').map(v=>({value:v.id,label:v.plate+' · '+v.model}));const driverOpts=data.drivers.filter(d=>d.status==='Disponible').map(d=>({value:d.id,label:d.name+' · '+d.code}));const rows=data.services.map(s=>{const r=data.routes.find(x=>x.id===s.routeId),v=data.vehicles.find(x=>x.id===s.vehicleId),d=data.drivers.find(x=>x.id===s.driverId);return `<tr><td>${esc(s.date)} ${esc(s.time)}</td><td>${esc(r?.name||'Ruta eliminada')}</td><td>${esc(v?.plate||'Vehículo eliminado')}</td><td>${esc(d?.name||'Conductor eliminado')}</td><td>${labelStatus(s.status)}</td><td><select class="field status-change" data-id="${s.id}">${['Programado','En curso','Finalizado','Cancelado'].map(x=>`<option ${s.status===x?'selected':''}>${x}</option>`).join('')}</select></td><td>${actions('services',s)}</td></tr>`;}).join('');setPage(`<p class="intro">Programa servicios turísticos asignando una ruta, un vehículo y un conductor disponibles.</p><div class="notice">Para crear un servicio, primero registra al menos una ruta, un vehículo disponible y un conductor disponible.</div><section class="form-panel"><h2>Programar servicio</h2><form id="service-form"><div class="form-grid">${formField('Fecha','date','date')}${formField('Hora','time','time')}${formField('Ruta','routeId','text',true,routeOpts)}${formField('Vehículo disponible','vehicleId','text',true,vehicleOpts)}${formField('Conductor disponible','driverId','text',true,driverOpts)}${formField('Descripción','description','textarea',false,null,true)}</div><div class="form-actions"><button class="btn" type="submit">Guardar servicio</button></div></form></section><section class="panel"><div class="panel-head"><h2>Servicios programados</h2></div>${table(['Fecha y hora','Ruta','Vehículo','Conductor','Estado','Cambiar estado','Acciones'],rows,'No hay servicios programados.')}</section>`);const form=$('#service-form');form.onsubmit=e=>{e.preventDefault();const o=Object.fromEntries(new FormData(form).entries());if(!o.routeId||!o.vehicleId||!o.driverId){alert('Debes registrar y seleccionar ruta, vehículo y conductor.');return;}o.id=id();o.status='Programado';data.services.push(o);save(KEYS.services,data.services);const v=data.vehicles.find(x=>x.id===o.vehicleId);const d=data.drivers.find(x=>x.id===o.driverId);if(v)v.status='En servicio';if(d)d.status='En servicio';save(KEYS.vehicles,data.vehicles);save(KEYS.drivers,data.drivers);render();};$$('.status-change').forEach(sel=>sel.onchange=()=>{const s=data.services.find(x=>x.id===sel.dataset.id);if(!s)return;s.status=sel.value;save(KEYS.services,data.services);const assignedV=data.vehicles.find(x=>x.id===s.vehicleId),assignedD=data.drivers.find(x=>x.id===s.driverId);if(s.status==='Finalizado'||s.status==='Cancelado'){if(assignedV&&assignedV.status==='En servicio')assignedV.status='Disponible';if(assignedD&&assignedD.status==='En servicio')assignedD.status='Disponible';}else{if(assignedV)assignedV.status='En servicio';if(assignedD)assignedD.status='En servicio';}save(KEYS.vehicles,data.vehicles);save(KEYS.drivers,data.drivers);render();});bindTable();}
-function renderReports(){let rows=data.services.map(s=>{const r=data.routes.find(x=>x.id===s.routeId),v=data.vehicles.find(x=>x.id===s.vehicleId),d=data.drivers.find(x=>x.id===s.driverId);return `<tr data-status="${esc(s.status)}"><td>${esc(s.date)}</td><td>${esc(s.time)}</td><td>${esc(r?.name||'—')}</td><td>${esc(v?.plate||'—')}</td><td>${esc(d?.name||'—')}</td><td>${labelStatus(s.status)}</td></tr>`;}).join('');setPage(`<p class="intro">Consulta los servicios registrados y filtra la información por estado.</p><section class="panel"><div class="toolbar"><select class="field" id="report-filter"><option value="Todos">Todos los estados</option>${['Programado','En curso','Finalizado','Cancelado'].map(x=>`<option>${x}</option>`).join('')}</select><button class="btn" id="export">Exportar CSV</button></div>${table(['Fecha','Hora','Ruta','Vehículo','Conductor','Estado'],rows,'No hay datos para reportar. Programa servicios para generar información.')}</section>`);$('#report-filter').onchange=()=>$$('tbody tr').forEach(tr=>tr.style.display=$('#report-filter').value==='Todos'||tr.dataset.status===$('#report-filter').value?'':'none');$('#export').onclick=()=>{const list=data.services.map(s=>{const r=data.routes.find(x=>x.id===s.routeId),v=data.vehicles.find(x=>x.id===s.vehicleId),d=data.drivers.find(x=>x.id===s.driverId);return [s.date,s.time,r?.name||'',v?.plate||'',d?.name||'',s.status];});const csv=[['Fecha','Hora','Ruta','Vehiculo','Conductor','Estado'],...list].map(row=>row.map(x=>'"'+String(x).replaceAll('"','""')+'"').join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'}));a.download='reporte_fleetcontrol.csv';a.click();URL.revokeObjectURL(a.href);};}
+function renderReports() {
+  let rows = data.services.map(s => {
+    const r = data.routes.find(x => x.id === s.routeId),
+          v = data.vehicles.find(x => x.id === s.vehicleId),
+          d = data.drivers.find(x => x.id === s.driverId);
+    return `<tr data-status="${esc(s.status)}">
+      <td>${esc(s.date)}</td>
+      <td>${esc(s.time)}</td>
+      <td>${esc(r?.name || '—')}</td>
+      <td>${esc(v?.plate || '—')}</td>
+      <td>${esc(d?.name || '—')}</td>
+      <td>${labelStatus(s.status)}</td>
+    </tr>`;
+  }).join('');
+
+  setPage(`
+    <p class="intro">Consulta los servicios registrados y filtra la información por estado.</p>
+    <section class="panel">
+      <div class="toolbar">
+        <select class="field" id="report-filter">
+          <option value="Todos">Todos los estados</option>
+          ${['Programado', 'En curso', 'Finalizado', 'Cancelado'].map(x => `<option>${x}</option>`).join('')}
+        </select>
+        <button class="btn" id="export">Exportar CSV</button>
+      </div>
+      ${table(['Fecha', 'Hora', 'Ruta', 'Vehículo', 'Conductor', 'Estado'], rows, 'No hay datos para reportar. Programa servicios para generar información.')}
+    </section>
+  `);
+
+  $('#report-filter').onchange = () => $$('tbody tr').forEach(tr =>
+    tr.style.display = $('#report-filter').value === 'Todos' || tr.dataset.status === $('#report-filter').value ? '' : 'none'
+  );
+
+  $('#export').onclick = () => {
+    const selectedStatus = $('#report-filter').value;
+
+    const filteredServices = data.services.filter(s =>
+      selectedStatus === 'Todos' || s.status === selectedStatus
+    );
+
+    const list = filteredServices.map(s => {
+      const r = data.routes.find(x => x.id === s.routeId);
+      const v = data.vehicles.find(x => x.id === s.vehicleId);
+      const d = data.drivers.find(x => x.id === s.driverId);
+
+      return [
+        s.date,
+        s.time,
+        r?.name || '',
+        v?.plate || '',
+        d?.name || '',
+        s.status
+      ];
+    });
+
+    const csv = [
+      ['Fecha', 'Hora', 'Ruta', 'Vehiculo', 'Conductor', 'Estado'],
+      ...list
+    ].map(row =>
+      row.map(x => '"' + String(x).replaceAll('"', '""') + '"').join(',')
+    ).join('\n');
+
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(
+      new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' })
+    );
+    a.download = 'reporte_fleetcontrol.csv';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+}
 function renderDashboard(){const counts=[['Vehículos registrados',data.vehicles.length],['Vehículos disponibles',data.vehicles.filter(x=>x.status==='Disponible').length],['Conductores disponibles',data.drivers.filter(x=>x.status==='Disponible').length],['Servicios programados',data.services.filter(x=>x.status==='Programado').length]];const rows=data.services.slice().sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).slice(0,8).map(s=>{const r=data.routes.find(x=>x.id===s.routeId),v=data.vehicles.find(x=>x.id===s.vehicleId),d=data.drivers.find(x=>x.id===s.driverId);return `<tr><td>${esc(s.date)} ${esc(s.time)}</td><td>${esc(r?.name||'—')}</td><td>${esc(v?.plate||'—')}</td><td>${esc(d?.name||'—')}</td><td>${labelStatus(s.status)}</td></tr>`;}).join('');setPage(`<p class="intro">Resumen general de la operación. Las cifras se actualizan con los registros almacenados.</p><section class="stats">${counts.map(([t,n])=>`<article class="stat"><small>${t}</small><strong>${n}</strong></article>`).join('')}</section><section class="panel"><div class="panel-head"><h2>Servicios recientes</h2><a href="servicios.html">Ver servicios →</a></div>${table(['Fecha y hora','Ruta','Vehículo','Conductor','Estado'],rows,'Aún no hay servicios. Registra datos para ver el resumen.')}</section><section class="panel"><div class="panel-head"><h2>Datos de demostración</h2></div><p class="hint">Carga registros ficticios para probar las funciones. No representan información real de una empresa.</p><div class="form-actions"><button class="btn secondary" id="seed">Cargar datos de ejemplo</button><button class="btn danger" id="clear">Eliminar todos los datos</button></div></section>`);$('#seed').onclick=()=>{if(data.vehicles.length||data.drivers.length||data.routes.length||data.services.length){alert('Para evitar duplicados, carga los datos de ejemplo en una base vacía.');return;}const v={id:id(),plate:'ABC123',model:'Renault Logan 2022',type:'Automóvil',capacity:4,mileage:32500,status:'Disponible'},d={id:id(),code:'CON-001',name:'Carlos Ramírez',license:'C1',zone:'Centro',status:'Disponible'},r={id:id(),name:'Recorrido Centro Histórico',origin:'Parque principal',destination:'Mirador municipal',duration:90,description:'Recorrido turístico de demostración'};data.vehicles=[v];data.drivers=[d];data.routes=[r];save(KEYS.vehicles,data.vehicles);save(KEYS.drivers,data.drivers);save(KEYS.routes,data.routes);render();};$('#clear').onclick=()=>{if(confirm('Esto eliminará todos los vehículos, conductores, rutas y servicios guardados en este navegador. ¿Continuar?')){Object.values(KEYS).forEach(k=>localStorage.removeItem(k));Object.keys(data).forEach(k=>data[k]=[]);render();}};}
 function render(){data.vehicles=read(KEYS.vehicles);data.drivers=read(KEYS.drivers);data.routes=read(KEYS.routes);data.services=read(KEYS.services);switch(page){case'vehiculos':renderVehicles();break;case'conductores':renderDrivers();break;case'rutas':renderRoutes();break;case'servicios':renderServices();break;case'reportes':renderReports();break;default:renderDashboard();}}
 render();
