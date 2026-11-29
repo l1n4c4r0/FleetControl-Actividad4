@@ -273,6 +273,83 @@ function renderReports(){
     renderRows();
 }
 
-function renderDashboard(){const counts=[['Vehículos registrados',data.vehicles.length],['Vehículos disponibles',data.vehicles.filter(x=>x.status==='Disponible').length],['Conductores disponibles',data.drivers.filter(x=>x.status==='Disponible').length],['Servicios programados',data.services.filter(x=>x.status==='Programado').length]];const rows=data.services.slice().sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).slice(0,8).map(s=>{const r=data.routes.find(x=>x.id===s.routeId),v=data.vehicles.find(x=>x.id===s.vehicleId),d=data.drivers.find(x=>x.id===s.driverId);return `<tr><td>${esc(s.date)} ${esc(s.time)}</td><td>${esc(r?.name||'—')}</td><td>${esc(v?.plate||'—')}</td><td>${esc(d?.name||'—')}</td><td>${labelStatus(s.status)}</td></tr>`;}).join('');setPage(`<p class="intro">Resumen general de la operación. Las cifras se actualizan con los registros almacenados.</p><section class="stats">${counts.map(([t,n])=>`<article class="stat"><small>${t}</small><strong>${n}</strong></article>`).join('')}</section><section class="panel"><div class="panel-head"><h2>Servicios recientes</h2><a href="servicios.html">Ver servicios →</a></div>${table(['Fecha y hora','Ruta','Vehículo','Conductor','Estado'],rows,'Aún no hay servicios. Registra datos para ver el resumen.')}</section><section class="panel"><div class="panel-head"><h2>Datos de demostración</h2></div><p class="hint">Carga registros ficticios para probar las funciones. No representan información real de una empresa.</p><div class="form-actions"><button class="btn secondary" id="seed">Cargar datos de ejemplo</button><button class="btn danger" id="clear">Eliminar todos los datos</button></div></section>`);$('#seed').onclick=()=>{if(data.vehicles.length||data.drivers.length||data.routes.length||data.services.length){alert('Para evitar duplicados, carga los datos de ejemplo en una base vacía.');return;}const v={id:id(),plate:'ABC123',model:'Renault Logan 2022',type:'Automóvil',capacity:4,mileage:32500,status:'Disponible'},d={id:id(),code:'CON-001',name:'Carlos Ramírez',license:'C1',zone:'Centro',status:'Disponible'},r={id:id(),name:'Recorrido Centro Histórico',origin:'Parque principal',destination:'Mirador municipal',duration:90,description:'Recorrido turístico de demostración'};data.vehicles=[v];data.drivers=[d];data.routes=[r];save(KEYS.vehicles,data.vehicles);save(KEYS.drivers,data.drivers);save(KEYS.routes,data.routes);render();};$('#clear').onclick=()=>{if(confirm('Esto eliminará todos los vehículos, conductores, rutas y servicios guardados en este navegador. ¿Continuar?')){Object.values(KEYS).forEach(k=>localStorage.removeItem(k));Object.keys(data).forEach(k=>data[k]=[]);render();}};}
+function renderDashboard(){
+  const counts=[
+    ['Vehículos registrados',data.vehicles.length],
+    ['Vehículos disponibles',data.vehicles.filter(x=>x.status==='Disponible').length],
+    ['Conductores disponibles',data.drivers.filter(x=>x.status==='Disponible').length],
+    ['Servicios programados',data.services.filter(x=>x.status==='Programado').length],
+    ['Servicios en curso',data.services.filter(x=>x.status==='En curso').length],
+    ['Servicios finalizados',data.services.filter(x=>x.status==='Finalizado').length],
+    ['Servicios cancelados',data.services.filter(x=>x.status==='Cancelado').length]
+  ];
+
+  const rows=data.services.slice()
+    .sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))
+    .slice(0,8)
+    .map(s=>{
+      const r=data.routes.find(x=>x.id===s.routeId);
+      const v=data.vehicles.find(x=>x.id===s.vehicleId);
+      const d=data.drivers.find(x=>x.id===s.driverId);
+      return `<tr>
+        <td>${esc(s.date)} ${esc(s.time)}</td>
+        <td>${esc(r?.name||'—')}</td>
+        <td>${esc(v?.plate||'—')}</td>
+        <td>${esc(d?.name||'—')}</td>
+        <td>${labelStatus(s.status)}</td>
+      </tr>`;
+    }).join('');
+
+  setPage(`
+    <p class="intro">Resumen general de la operación. Las cifras se actualizan con los registros almacenados.</p>
+    <section class="stats">
+      ${counts.map(([t,n])=>`<article class="stat"><small>${t}</small><strong>${n}</strong></article>`).join('')}
+    </section>
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Servicios recientes</h2>
+        <a href="servicios.html">Ver servicios →</a>
+      </div>
+      ${table(['Fecha y hora','Ruta','Vehículo','Conductor','Estado'],rows,'Aún no hay servicios. Registra datos para ver el resumen.')}
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>Datos de demostración</h2></div>
+      <p class="hint">Carga registros ficticios para probar las funciones. No representan información real de una empresa.</p>
+      <div class="form-actions">
+        <button class="btn secondary" id="seed">Cargar datos de ejemplo</button>
+        <button class="btn danger" id="clear">Eliminar todos los datos</button>
+      </div>
+    </section>
+  `);
+
+  $('#seed').onclick=()=>{
+    if(data.vehicles.length||data.drivers.length||data.routes.length||data.services.length){
+      alert('Para evitar duplicados, carga los datos de ejemplo en una base vacía.');
+      return;
+    }
+
+    const v={id:id(),plate:'ABC123',model:'Renault Logan 2022',type:'Automóvil',capacity:4,mileage:32500,status:'Disponible'};
+    const d={id:id(),code:'CON-001',name:'Carlos Ramírez',license:'C1',zone:'Centro',status:'Disponible'};
+    const r={id:id(),name:'Recorrido Centro Histórico',origin:'Parque principal',destination:'Mirador municipal',duration:90,description:'Recorrido turístico de demostración'};
+
+    data.vehicles=[v];
+    data.drivers=[d];
+    data.routes=[r];
+
+    save(KEYS.vehicles,data.vehicles);
+    save(KEYS.drivers,data.drivers);
+    save(KEYS.routes,data.routes);
+    render();
+  };
+
+  $('#clear').onclick=()=>{
+    if(confirm('Esto eliminará todos los vehículos, conductores, rutas y servicios guardados en este navegador. ¿Continuar?')){
+      Object.values(KEYS).forEach(k=>localStorage.removeItem(k));
+      Object.keys(data).forEach(k=>data[k]=[]);
+      render();
+    }
+  };
+}
+
 function render(){data.vehicles=read(KEYS.vehicles);data.drivers=read(KEYS.drivers);data.routes=read(KEYS.routes);data.services=read(KEYS.services);switch(page){case'vehiculos':renderVehicles();break;case'conductores':renderDrivers();break;case'rutas':renderRoutes();break;case'servicios':renderServices();break;case'reportes':renderReports();break;default:renderDashboard();}}
 render();
